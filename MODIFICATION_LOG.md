@@ -52,3 +52,33 @@ flutter analyze
 ```text
 No issues found!
 ```
+
+---
+
+## 2026-06-08 图标二次替换
+
+1. 使用新版图标文件替换当前应用图标资源：
+   - 来源文件：`F:\47--Thingsboard\flutter_thingsboard_app-release-1.7.0\downloaded-image1.png`
+   - 更新资源文件：
+     - `assets/branding/icon_filled.png`
+     - `assets/branding/icon_foreground.png`
+     - `assets/branding/icon_monochrome.png`
+     - `assets/images/company_logo.png`
+
+2. 重新生成 Android / iOS 原生启动图标：
+
+```bash
+flutter pub run flutter_launcher_icons
+```
+
+3. 验证结果：
+
+```bash
+flutter analyze
+```
+
+结果：
+
+```text
+No issues found!
+```
