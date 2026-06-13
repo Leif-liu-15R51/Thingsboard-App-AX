@@ -129,6 +129,7 @@ class _DashboardState extends TbContextState<DashboardWidget> {
           onLoadStop: (controller, url)  {
             // translate-me-ignore-next-line
             log.debug('onLoadStop: $url');
+            _removePoweredByText(controller);
             if (webViewLoading) {
               webViewLoading = false;
             }
@@ -324,6 +325,7 @@ class _DashboardState extends TbContextState<DashboardWidget> {
         );
         dashboardController.onHasRightLayout(hasRightLayout);
         dashboardController.onRightLayoutOpened(rightLayoutOpened);
+        _removePoweredByText(webViewController);
         dashboardLoading.value = false;
       },
     );
@@ -344,6 +346,86 @@ class _DashboardState extends TbContextState<DashboardWidget> {
     );
   }
 
+  Future<void> _removePoweredByText(
+    InAppWebViewController webViewController,
+  ) async {
+    await webViewController.evaluateJavascript(
+      source: '''
+        (function () {
+          var poweredByText = 'Powered by ThingsBoard';
+
+          function safeDocuments() {
+            var documents = [document];
+            var frames = document.querySelectorAll('iframe');
+            for (var i = 0; i < frames.length; i++) {
+              try {
+                if (frames[i].contentDocument) {
+                  documents.push(frames[i].contentDocument);
+                }
+              } catch (e) {}
+            }
+            return documents;
+          }
+
+          function removePoweredByFromDocument(doc) {
+            if (!doc || !doc.body) {
+              return;
+            }
+
+            var links = doc.querySelectorAll('a[href*="thingsboard.io"]');
+            for (var i = 0; i < links.length; i++) {
+              var link = links[i];
+              var text = (link.textContent || '').trim();
+              if (text.indexOf('ThingsBoard') !== -1) {
+                var previous = link.previousSibling;
+                if (previous && previous.nodeType === Node.TEXT_NODE) {
+                  previous.nodeValue = previous.nodeValue.replace(/Powered by\\s*/g, '');
+                }
+                link.remove();
+              }
+            }
+
+            var walker = doc.createTreeWalker(
+              doc.body,
+              NodeFilter.SHOW_TEXT,
+              {
+                acceptNode: function (node) {
+                  var text = node.nodeValue || '';
+                  return text.indexOf(poweredByText) !== -1 || text.indexOf('ThingsBoard v') !== -1
+                    ? NodeFilter.FILTER_ACCEPT
+                    : NodeFilter.FILTER_REJECT;
+                }
+              }
+            );
+
+            var textNodes = [];
+            while (walker.nextNode()) {
+              textNodes.push(walker.currentNode);
+            }
+
+            textNodes.forEach(function (node) {
+              node.nodeValue = node.nodeValue
+                .replace(/Powered by ThingsBoard\\s*v?\\.?[0-9.]*?/g, '')
+                .replace(/ThingsBoard\\s*v\\.?[0-9.]*?/g, '')
+                .replace(/Powered by\\s*/g, '');
+            });
+          }
+
+          function removePoweredBy() {
+            var documents = safeDocuments();
+            for (var i = 0; i < documents.length; i++) {
+              removePoweredByFromDocument(documents[i]);
+            }
+          }
+
+          removePoweredBy();
+          setTimeout(removePoweredBy, 300);
+          setTimeout(removePoweredBy, 1000);
+          setTimeout(removePoweredBy, 2500);
+        })();
+      ''',
+    );
+  }
   SnackBar _buildWarnSnackBar(Object error) {
     String errorMessage = 'Unexpected error';
     if (error is UnimplementedError) {
